@@ -330,3 +330,81 @@ test("walks to a house, treats and carries a patient, drives and completes a rea
   await expect(page.getByLabel("Replay timeline")).toBeVisible();
   await page.getByLabel("Replay timeline").fill("50");
 });
+
+test("same free-drive session streams districts and rescues a patient from an interactive interior", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await expect(
+    page.getByRole("button", { name: "Start your shift" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Start free drive" }).click();
+  await expect(page.locator(".game-canvas canvas")).toBeVisible();
+  await page.locator(".city-explorer summary").click();
+  await page.getByLabel("Travel to district").selectOption("4");
+  await expect(page.locator(".city-explorer summary")).toContainText(
+    "Powai Lakes",
+  );
+  await page.locator(".city-explorer summary").click();
+  await expect(page.locator(".call-card").first()).toContainText("fracture");
+  await page.keyboard.press("e");
+  const coord = async (axis: "cx" | "cy") =>
+    (Number(
+      await page.locator(".game-map-wrap svg circle").last().getAttribute(axis),
+    ) -
+      90) /
+    0.55;
+  await page.keyboard.down("ArrowUp");
+  await expect
+    .poll(() => coord("cy"), { timeout: 25000, intervals: [100, 200] })
+    .toBeLessThan(18.4);
+  await page.keyboard.up("ArrowUp");
+  await page.keyboard.down("ArrowRight");
+  await expect(
+    page.getByRole("button", { name: "Open door [F]", exact: true }),
+  ).toBeVisible({ timeout: 15000 });
+  await page.keyboard.up("ArrowRight");
+  await expect(
+    page.getByRole("button", { name: "Enter building [G]", exact: true }),
+  ).toBeDisabled();
+  await page.keyboard.press("f");
+  await expect(
+    page.getByRole("button", { name: "Enter building [G]", exact: true }),
+  ).toBeEnabled();
+  await page.keyboard.press("g");
+  await expect(page.locator(".city-building-actions")).toContainText("INSIDE");
+  await page.keyboard.press("e");
+  await expect(
+    page.getByRole("heading", { name: "Let’s get them ready." }),
+  ).toBeVisible();
+  for (const name of [
+    "Prepare the kit",
+    "Secure the bandage",
+    "Stabilize for transport",
+  ])
+    await page.getByRole("button", { name: new RegExp(name) }).click();
+  await expect(page.getByText("TEAM LIFT", { exact: true })).toBeVisible();
+  await page.keyboard.press("g");
+  await expect(page.locator(".city-building-actions")).not.toContainText(
+    "INSIDE",
+  );
+  await page.keyboard.down("ArrowLeft");
+  await expect
+    .poll(() => coord("cx"), { timeout: 20000, intervals: [100, 200] })
+    .toBeLessThan(2);
+  await page.keyboard.up("ArrowLeft");
+  await page.keyboard.down("ArrowDown");
+  await expect(
+    page.getByText("E · Load patient & enter ambulance", { exact: true }),
+  ).toBeVisible({ timeout: 25000 });
+  await page.keyboard.up("ArrowDown");
+  await page.keyboard.press("e");
+  await expect(page.getByText("ON THE ROAD", { exact: true })).toBeVisible();
+  await expect(page.locator(".vehicle-status")).toContainText("1/1");
+  await page.locator(".city-explorer summary").click();
+  await expect(page.getByLabel("Travel to district")).toBeDisabled();
+  expect(errors).toEqual([]);
+});

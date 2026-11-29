@@ -1,4 +1,20 @@
 import {
+  buildingDoor,
+  homePosition as homePositionForCall,
+  type CityBuilding,
+  CITY,
+  chunkAt,
+  cityChunk,
+  cityBounds,
+  cityRoad,
+  cityWater,
+  districtAt,
+  districtSpawn,
+  DISTRICTS,
+  homeDoor,
+  nearestCityHospital,
+} from "./city";
+import {
   HOMES,
   HOSPITAL,
   VEHICLES,
@@ -9,11 +25,7 @@ import {
 export const distance = (a: Point, b: Point) =>
   Math.hypot(a.x - b.x, a.z - b.z);
 export function door(id: number): Point {
-  const p = HOMES[id];
-  let road = [-60, 0, 60].sort(
-    (a, b) => Math.abs(a - p.z) - Math.abs(b - p.z),
-  )[0];
-  return { x: p.x, z: p.z + (road < p.z ? -6 : 6) };
+  return homeDoor(id);
 }
 export interface Controls {
   up: boolean;
@@ -38,6 +50,8 @@ export interface Call {
   kind: string;
   status: CallStatus;
   condition: number;
+  injury: "minor" | "fracture" | "smoke inhalation";
+  priority: 1 | 2 | 3;
 }
 export class RescueSession {
   car = { x: 0, z: 76, angle: Math.PI, speed: 0 };
@@ -113,8 +127,125 @@ export class RescueSession {
         id % 3
       ],
       status: "waiting",
-      condition: 100,
+      condition: house >= 16 ? (id % 2 === 0 ? 88 : 76) : 100,
+      injury:
+        house >= 16
+          ? id % 2 === 0
+            ? "fracture"
+            : "smoke inhalation"
+          : "minor",
+      priority: house >= 16 ? (id % 2 === 0 ? 2 : 1) : 3,
     };
+  }
+  /** The original bounded campaign remains unchanged. City streaming is opt-in via free drive. */
+  get cityEnabled() {
+    return this.mission.mode === "free";
+  }
+  get hospital(): Point {
+    return this.cityEnabled ? nearestCityHospital(this.car) : HOSPITAL;
+  }
+  get district() {
+    return DISTRICTS[districtAt(this.actor)];
+  }
+  inside: CityBuilding | null = null;
+  readonly openDoors = new Set<string>();
+  cityRevision = 0;
+  get nearbyBuilding(): CityBuilding | null {
+    if (
+      !this.cityEnabled ||
+      this.stage === "driving" ||
+      this.stage === "treating"
+    )
+      return null;
+    if (this.inside) return this.inside;
+    const c = chunkAt(this.person);
+    if (c.x < 0 || c.z < 0 || c.x >= CITY.columns || c.z >= CITY.rows)
+      return null;
+    return (
+      cityChunk(c.x, c.z).buildings.find(
+        (b) => distance(this.person, buildingDoor(b)) < 4,
+      ) ?? null
+    );
+  }
+  toggleDoor() {
+    if (this.paused || this.result || this.inside) return false;
+    const b = this.nearbyBuilding;
+    if (!b) return false;
+    if (this.openDoors.has(b.id)) this.openDoors.delete(b.id);
+    else {
+      if (this.openDoors.size >= 256)
+        this.openDoors.delete(this.openDoors.values().next().value!);
+      this.openDoors.add(b.id);
+    }
+    this.cityRevision++;
+    this.radio(
+      `Morgan: ${b.name} door ${this.openDoors.has(b.id) ? "open. G to enter." : "closed."}`,
+    );
+    return true;
+  }
+  enterExitBuilding() {
+    if (
+      this.paused ||
+      this.result ||
+      !this.cityEnabled ||
+      this.stage === "driving" ||
+      this.stage === "treating"
+    )
+      return false;
+    if (this.inside) {
+      const d = buildingDoor(this.inside);
+      this.person = { ...d, angle: this.person.angle };
+      this.inside = null;
+      this.cityRevision++;
+      return true;
+    }
+    const b = this.nearbyBuilding;
+    if (!b || !this.openDoors.has(b.id)) return false;
+    this.inside = b;
+    this.person = { x: b.x, z: b.z + 1.5, angle: 0 };
+    this.cityRevision++;
+    this.radio(
+      `Morgan: Inside ${b.name}. E helps a waiting patient; G exits with the stretcher.`,
+    );
+    return true;
+  }
+  private canTreat() {
+    if (this.current.house >= 16 && this.cityEnabled)
+      return (
+        this.inside?.home === this.current.house &&
+        distance(this.person, homePositionForCall(this.current.house)) < 3
+      );
+    return distance(this.person, door(this.current.house)) < 5;
+  }
+  private collisionChunkKey = "";
+  private collisionBuildings: ReturnType<typeof cityChunk>["buildings"] = [];
+  travelDistrict(id: number) {
+    if (
+      !this.cityEnabled ||
+      this.paused ||
+      this.result ||
+      this.stage !== "driving" ||
+      Math.abs(this.car.speed) > 1 ||
+      this.onboard.length
+    )
+      return false;
+    if (!Number.isInteger(id) || id < 0 || id >= DISTRICTS.length) return false;
+    const p = districtSpawn(id);
+    this.car = { ...p, angle: Math.PI, speed: 0 };
+    this.person = { ...p, angle: 0 };
+    const c = chunkAt(p),
+      base = (c.z * CITY.columns + c.x) * 16;
+    this.calls = [10, 6].map((h, i) => this.makeCall(base + h, i));
+    this.active = 0;
+    this.delivered = 0;
+    this.trace = [{ ...p }];
+    this.impacts = [];
+    this.pickups = [];
+    this.rescues = [];
+    this.radio(
+      `Dispatch: Exploring ${DISTRICTS[id].name}. Two optional local calls; no campaign rewards.`,
+    );
+    return true;
   }
   get relaxed() {
     return this.mission.mode === "training" || this.mission.mode === "free";
@@ -127,7 +258,7 @@ export class RescueSession {
   }
   get target(): Point {
     return this.onboard.length && this.current.status !== "waiting"
-      ? HOSPITAL
+      ? this.hospital
       : door(this.current.house);
   }
   get actor(): Point {
@@ -164,19 +295,21 @@ export class RescueSession {
         this.radio("Morgan: Stop the ambulance before stepping out.");
         return;
       }
-      if (distance(this.car, HOSPITAL) < 9 && this.onboard.length) {
+      if (distance(this.car, this.hospital) < 9 && this.onboard.length) {
         const passengers = this.onboard;
         for (const c of passengers) {
           c.status = "delivered";
           this.delivered++;
-          this.rescues.push({ ...HOSPITAL });
+          this.rescues.push({ ...this.hospital });
         }
         this.radio(
           `Hospital: ${passengers.length} patient${passengers.length > 1 ? "s" : ""} received. Thank you, team.`,
         );
         if (this.calls.every((c) => c.status === "delivered")) {
           if (this.mission.mode === "free") {
-            const ids = this.calls.map((c) => (c.house + 5) % 16);
+            const ids = this.calls.map(
+              (c) => Math.floor(c.house / 16) * 16 + ((c.house + 5) % 16),
+            );
             this.calls = ids.map((h, i) => this.makeCall(h, i));
             this.active = 0;
             this.radio(
@@ -212,7 +345,9 @@ export class RescueSession {
       this.stage = "walking";
       this.person = { ...exit, angle: this.car.angle };
       this.radio(
-        "Morgan: I am with you. Walk to the house beacon; E opens the rescue interaction.",
+        this.cityEnabled
+          ? "Morgan: Walk to a doorway. F opens or closes it; G enters or exits. Indoor patients need E to help."
+          : "Morgan: I am with you. Walk to the house beacon; E opens the rescue interaction.",
       );
       return;
     }
@@ -220,7 +355,7 @@ export class RescueSession {
     if (
       this.stage === "walking" &&
       this.current.status === "waiting" &&
-      distance(this.person, door(this.current.house)) < 5
+      this.canTreat()
     ) {
       this.stage = "treating";
       this.aidStep = 0;
@@ -230,7 +365,19 @@ export class RescueSession {
       );
       return;
     }
-    if (distance(this.person, this.car) < 5) {
+    if (
+      this.cityEnabled &&
+      this.current.house >= 16 &&
+      !this.inside &&
+      this.current.status === "waiting" &&
+      distance(this.person, door(this.current.house)) < 5
+    ) {
+      this.radio(
+        "Morgan: The patient is indoors. Open the door with F, then enter with G.",
+      );
+      return;
+    }
+    if (!this.inside && distance(this.person, this.car) < 5) {
       const carried = this.calls.find((c) => c.status === "carried");
       if (carried) {
         carried.status = "onboard";
@@ -268,10 +415,33 @@ export class RescueSession {
     }
   }
   private blocked(p: Point, radius: number) {
+    if (this.inside) {
+      return (
+        Math.abs(p.x - this.inside.x) > this.inside.width / 2 - radius - 0.2 ||
+        Math.abs(p.z - this.inside.z) > this.inside.depth / 2 - radius - 0.2
+      );
+    }
+    if (this.cityEnabled) {
+      if (cityBounds(p, radius) || cityWater(p)) return true;
+      const c = chunkAt(p),
+        key = `${c.x}:${c.z}`;
+      if (key !== this.collisionChunkKey) {
+        this.collisionChunkKey = key;
+        this.collisionBuildings = cityChunk(c.x, c.z).buildings;
+      }
+      if (
+        this.collisionBuildings.some(
+          (h) =>
+            Math.abs(h.x - p.x) < h.width / 2 + radius &&
+            Math.abs(h.z - p.z) < h.depth / 2 + radius,
+        )
+      )
+        return true;
+    }
     return (
       (Math.abs(p.x - 31) < 22 + radius && Math.abs(p.z - 91) < 6.5 + radius) ||
-      Math.abs(p.x) > 96 - radius ||
-      Math.abs(p.z) > 96 - radius ||
+      (!this.cityEnabled &&
+        (Math.abs(p.x) > 96 - radius || Math.abs(p.z) > 96 - radius)) ||
       HOMES.some(
         (h) =>
           Math.abs(h.x - p.x) < 5 + radius && Math.abs(h.z - p.z) < 5 + radius,
@@ -335,13 +505,14 @@ export class RescueSession {
     if (this.stage === "driving") {
       const oldSpeed = this.car.speed;
       const throttle = Number(input.up) - Number(input.down);
-      const road =
-        Math.min(
-          ...[-60, 0, 60].flatMap((r) => [
-            Math.abs(this.car.x - r),
-            Math.abs(this.car.z - r),
-          ]),
-        ) < 7;
+      const road = this.cityEnabled
+        ? cityRoad(this.car)
+        : Math.min(
+            ...[-60, 0, 60].flatMap((r) => [
+              Math.abs(this.car.x - r),
+              Math.abs(this.car.z - r),
+            ]),
+          ) < 7;
       const max =
         this.vehicle.speed * (1 - this.damage * 0.004) * (road ? 1 : 0.6);
       if (input.brake)
@@ -419,6 +590,7 @@ export class RescueSession {
             0,
             c.condition -
               dt *
+                (c.house >= 16 ? (c.priority === 1 ? 1.8 : 1.3) : 1) *
                 (c.status === "onboard"
                   ? this.vehicle.id === 3
                     ? 0.018
@@ -459,18 +631,28 @@ export class RescueSession {
   get prompt() {
     if (this.stage === "treating")
       return "Complete the three fictional first-aid steps";
+    if (this.stage === "carrying" && this.inside)
+      return "G · Exit building with the stretcher";
     if (this.stage === "carrying")
-      return distance(this.person, this.car) < 5
+      return !this.inside && distance(this.person, this.car) < 5
         ? "E · Load patient & enter ambulance"
         : "Carry the stretcher back to the ambulance";
+    if (
+      this.inside &&
+      !(
+        this.stage === "walking" &&
+        this.current.status === "waiting" &&
+        this.canTreat()
+      )
+    )
+      return "G · Exit building with your partner";
     if (this.stage === "walking")
-      return this.current.status === "waiting" &&
-        distance(this.person, door(this.current.house)) < 5
+      return this.current.status === "waiting" && this.canTreat()
         ? "E · Help this patient"
         : distance(this.person, this.car) < 5
           ? "E · Enter ambulance"
           : "Walk to the cyan house beacon";
-    if (this.onboard.length && distance(this.car, HOSPITAL) < 9)
+    if (this.onboard.length && distance(this.car, this.hospital) < 9)
       return "Stop, then E · Hand over patients";
     if (this.onboard.length) return "Drive to the green hospital beacon";
     return "Park near the call, then E · Step out";

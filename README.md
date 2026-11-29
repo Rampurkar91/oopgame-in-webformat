@@ -130,3 +130,9 @@ A production Vercel URL must come from a successful account-authorized deploymen
 ## Third-party assets and licenses
 
 All world geometry, textures/signs and siren tones are generated locally. No external map, image, font, voice server or paid asset is required. Three.js and other npm packages retain their licenses. Vendored nlohmann/json includes its MIT license/attribution. No SFML or desktop executable is used.
+
+## Incremental city upgrade (work in progress)
+
+The existing game is being extended, not replaced. **Free drive** now adds a streamed Mumbai-inspired fictional city with nine districts and 500,000 deterministic home addresses, nearby amenities, lake crossings, local hospital handover and reusable cutaway building interiors. Choose **Play → Start free drive → City atlas**. Stop with no passengers before district travel, or use the continuous streets. On foot, **F** toggles a nearby door and **G** enters/exits; **E** retains treatment/loading. Touch buttons are available. New city calls require entry before treatment.
+
+The existing seven-level campaign, original neighbourhood, garage, rewards, saves, friend challenges and classic C++ sources are preserved. **Specialist vehicles, the expanded disaster system, 900 levels and online multiplayer are not implemented yet.** This increment does not require a backend/database and does not present RD1 sharing as multiplayer. See [the repository analysis, phased plan and file-by-file status](docs/CITY-UPGRADE-PLAN.md) for limitations and validation.
