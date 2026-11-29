@@ -3140,3 +3140,97 @@ input[type="checkbox"] {
   --rescue-danger: #f04452;
   --rescue-purple: #9b5de5;
 }
+
+/* Additive free-drive city atlas; existing campaign HUD stays unchanged. */
+.city-explorer {
+  position: absolute;
+  z-index: 6;
+  top: 88px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(340px, 70vw);
+  color: #ecf5ee;
+  background: #102a43ed;
+  border: 1px solid #00d9ff55;
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 11px;
+  box-shadow: 0 4px 18px #08142655;
+}
+.city-explorer summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.city-explorer p {
+  margin: 9px 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.city-explorer label {
+  display: block;
+}
+.city-explorer select {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  margin: 6px 0;
+  background: #081426;
+  color: white;
+  border: 1px solid #00bfa6;
+  border-radius: 5px;
+}
+.city-explorer small {
+  line-height: 1.4;
+  display: block;
+  opacity: 0.85;
+}
+@media (max-width: 760px) {
+  .city-explorer {
+    top: 67px;
+    padding: 7px;
+    font-size: 10px;
+    max-height: 48vh;
+    overflow: auto;
+  }
+  .city-explorer[open] {
+    width: 70vw;
+  }
+}
+.city-building-actions {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 38%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  width: min(300px, 80vw);
+  padding: 10px;
+  background: #102a43ed;
+  color: white;
+  border: 1px solid #00d9ff;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.city-building-actions strong {
+  width: 100%;
+  text-align: center;
+}
+.city-building-actions button {
+  padding: 8px;
+  border: 1px solid #00bfa6;
+  border-radius: 5px;
+  background: #1677ff;
+}
+@media (min-width: 761px) {
+  .gaming-shell:has(.city-explorer) .direction-guide {
+    top: 136px;
+  }
+}
+@media (max-width: 760px) {
+  .city-building-actions {
+    top: 47%;
+  }
+}

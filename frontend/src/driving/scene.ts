@@ -1,3 +1,4 @@
+import { CityScenery } from "./cityScene";
 import * as T from "three";
 import { HOMES, HOSPITAL, type Livery } from "./model";
 import { RescueSession, door } from "./session";
@@ -35,6 +36,7 @@ export class RescueScene {
   private callSigns: T.Group[] = [];
   private disposed = false;
   private slowFrames = 0;
+  private city?: CityScenery;
   constructor(
     private host: HTMLElement,
     public session: RescueSession,
@@ -125,6 +127,10 @@ export class RescueScene {
         for (let i = -4; i <= 4; i += 2)
           this.box(this.scene, x + i, 0.14, z + 8, 0.9, 0.03, 3, 0xe4e6d9);
     HOMES.forEach((h, i) => this.house(h.x, h.z, i, night));
+    if (session.cityEnabled && !preview) {
+      this.city = new CityScenery(this.scene);
+      this.city.update(session.actor);
+    }
     this.hospital(night);
     this.station(stationLevel);
     for (const call of session.calls) {
@@ -337,6 +343,7 @@ export class RescueScene {
   private house(x: number, z: number, id: number, night: boolean) {
     const g = new T.Group();
     g.position.set(x, 0, z);
+    g.userData.homeId = id;
     const colors = [0xe9d8bd, 0xf1ece0, 0xb0c6b6, 0xd6a68d];
     this.box(g, 0, 2.5, 0, 10, 5, 10, colors[id % 4]);
     this.box(g, 0, 0.25, 0, 10.5, 0.5, 10.5, 0xd9d0bd);
@@ -514,6 +521,17 @@ export class RescueScene {
     if (this.disposed) return;
     const s = this.session,
       t = s.elapsed;
+    this.city?.update(
+      s.actor,
+      s.inside,
+      s.openDoors,
+      s.cityRevision,
+      s.inside?.home === s.current.house && s.current.status === "waiting",
+    );
+    for (const child of this.scene.children)
+      if (child.userData.homeId !== undefined)
+        child.visible = s.inside?.id !== `home-${child.userData.homeId}`;
+    this.hospitalMarker.position.set(s.hospital.x, 0, s.hospital.z);
     this.car.position.set(s.car.x, 0, s.car.z);
     this.car.rotation.y = s.car.angle;
     this.paramedic.visible = s.stage !== "driving";
@@ -557,9 +575,10 @@ export class RescueScene {
     });
     this.doors.forEach((d, i) => {
       const call = s.calls.find((c) => c.house === i);
-      const open =
-        (call && call.status !== "waiting") ||
-        (s.current.house === i && s.stage === "treating");
+      const open = s.cityEnabled
+        ? s.openDoors.has(`home-${i}`)
+        : (call && call.status !== "waiting") ||
+          (s.current.house === i && s.stage === "treating");
       d.rotation.y = T.MathUtils.lerp(d.rotation.y, open ? -1.3 : 0, 0.08);
     });
     this.traffic.forEach((mesh, i) => {
@@ -604,6 +623,8 @@ export class RescueScene {
               actor.z - Math.cos(s.car.angle) * 17,
             )
           : new T.Vector3(actor.x, 18, actor.z + 17);
+      if (this.camera.position.distanceTo(desired) > 400)
+        this.camera.position.copy(desired);
       this.camera.position.lerp(desired, 1 - Math.exp(-dt * 4));
       this.camera.lookAt(actor.x, 1, actor.z);
     }
@@ -613,6 +634,7 @@ export class RescueScene {
     this.disposed = true;
     cancelAnimationFrame(this.frame);
     this.resizeObserver.disconnect();
+    this.city?.dispose();
     this.geometries.forEach((g) => g.dispose());
     this.materials.forEach((m) => m.dispose());
     this.textures.forEach((t) => t.dispose());

@@ -1,3 +1,4 @@
+import { CITY, DISTRICTS, chunkAt, nearbyChunks } from "./city";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -55,6 +56,87 @@ export function Minimap({
   trace?: Point[];
   large?: boolean;
 }) {
+  if (s?.cityEnabled) {
+    const centre = chunkAt(s.actor),
+      cx = centre.x * 240,
+      cz = centre.z * 240;
+    const x = (n: number) => (n - cx) * 0.55 + 90,
+      z = (n: number) => (n - cz) * 0.55 + 90;
+    const hospital = s.hospital;
+    return (
+      <svg
+        className="drive-map"
+        viewBox="0 0 180 180"
+        aria-label="City minimap"
+      >
+        <rect width="180" height="180" rx="14" fill="#d9e4d0" />
+        {[-120, -60, 0, 60, 120].map((r) => (
+          <path
+            key={r}
+            d={`M${r * 0.55 + 90} 0V180M0 ${r * 0.55 + 90}H180`}
+            stroke="#899b98"
+            strokeWidth="7"
+          />
+        ))}
+        {nearbyChunks(s.actor)
+          .flatMap((c) => c.buildings)
+          .map((b) => (
+            <g key={b.id}>
+              <rect
+                x={x(b.x) - 3}
+                y={z(b.z) - 3}
+                width="6"
+                height="6"
+                fill={b.kind === "home" ? "#9aab8e" : "#1677ff"}
+              />
+              {b.kind !== "home" && (
+                <text x={x(b.x) + 4} y={z(b.z) + 2} fontSize="5">
+                  {
+                    {
+                      mall: "MALL",
+                      station: "RAIL",
+                      school: "SCH",
+                      market: "BAZ",
+                      industrial: "IND",
+                      commercial: "BIZ",
+                      hospital: "H",
+                    }[b.kind]
+                  }
+                </text>
+              )}
+            </g>
+          ))}
+        <rect
+          x={x(hospital.x) - 4}
+          y={z(hospital.z) - 4}
+          width="8"
+          height="8"
+          fill="#16c784"
+        />
+        {s.calls
+          .filter((c) => c.status === "waiting")
+          .map((c) => (
+            <circle
+              key={c.id}
+              cx={x(door(c.house).x)}
+              cy={z(door(c.house).z)}
+              r="3"
+              fill="#ff9f1c"
+            />
+          ))}
+        <circle
+          cx={x(s.car.x)}
+          cy={z(s.car.z)}
+          r="3"
+          fill="#1677ff"
+          stroke="white"
+        />
+        {s.stage !== "driving" && (
+          <circle cx={x(s.person.x)} cy={z(s.person.z)} r="2" fill="#f04452" />
+        )}
+      </svg>
+    );
+  }
   const c = (n: number) => n * 0.82 + 90;
   return (
     <svg
@@ -298,6 +380,8 @@ export default function GameScreen({
       if (e.repeat) return;
       if (key === "e") s.interact();
       if (key === "q") s.toggleSiren();
+      if (key === "f") s.toggleDoor();
+      if (key === "g") s.enterExitBuilding();
       if (key === "Escape") {
         s.paused = !s.paused;
         controls.current = emptyControls();
@@ -515,7 +599,10 @@ export default function GameScreen({
                 {Math.round(distance(s.car, door(c.house)))}m
               </span>
               <strong>{c.name}</strong>
-              <small>{c.kind}</small>
+              <small>
+                {c.kind}
+                {c.house >= 16 ? ` · ${c.injury} · priority ${c.priority}` : ""}
+              </small>
               <b>
                 {s.active === c.id ? "RESPONDING" : "SELECT CALL"}{" "}
                 <ArrowRight size={12} />
@@ -523,6 +610,59 @@ export default function GameScreen({
             </button>
           ))}
       </div>
+      {s.cityEnabled && (
+        <details
+          className="city-explorer"
+          onKeyDown={(e) => {
+            if (e.target instanceof HTMLSelectElement) e.stopPropagation();
+          }}
+          onKeyUp={(e) => {
+            if (e.target instanceof HTMLSelectElement) e.stopPropagation();
+          }}
+        >
+          <summary>City atlas · {s.district.name}</summary>
+          <p>
+            Mumbai-inspired fictional city ·{" "}
+            {CITY.homes.toLocaleString("en-IN")} addressable homes, streamed
+            nearby.
+          </p>
+          <label>
+            Free-drive district travel
+            <select
+              aria-label="Travel to district"
+              value=""
+              disabled={
+                s.paused ||
+                s.stage !== "driving" ||
+                Math.abs(s.car.speed) > 1 ||
+                s.onboard.length > 0
+              }
+              onChange={(e) => {
+                if (e.target.value !== "") {
+                  controls.current = emptyControls();
+                  s.travelDistrict(Number(e.target.value));
+                  setTick((t) => t + 1);
+                }
+              }}
+            >
+              <option value="">Choose district…</option>
+              {DISTRICTS.map((d, i) => (
+                <option key={d.name} value={i}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <small>
+            Stop and unload before travel. Replaces optional calls with nearby
+            calls; no rewards. Roads connect continuously if you prefer driving.
+          </small>
+          <p>
+            {s.district.character}. Map: H hospital · RAIL station · MALL
+            shopping · SCH school · BAZ market · IND industry · BIZ offices.
+          </p>
+        </details>
+      )}
       <div className="game-map-wrap">
         <Minimap session={s} />
         <span>
@@ -536,6 +676,38 @@ export default function GameScreen({
           <p>{s.events[0]?.text}</p>
         </div>
       </div>
+      {s.cityEnabled && s.nearbyBuilding && (
+        <div
+          className="city-building-actions"
+          aria-label="Building interaction"
+        >
+          <strong>
+            {s.nearbyBuilding.name}
+            {s.inside ? " · INSIDE" : ""}
+          </strong>
+          {!s.inside && (
+            <button
+              onClick={() => {
+                s.toggleDoor();
+                setTick((t) => t + 1);
+              }}
+            >
+              {s.openDoors.has(s.nearbyBuilding.id)
+                ? "Close door [F]"
+                : "Open door [F]"}
+            </button>
+          )}
+          <button
+            disabled={!s.inside && !s.openDoors.has(s.nearbyBuilding.id)}
+            onClick={() => {
+              s.enterExitBuilding();
+              setTick((t) => t + 1);
+            }}
+          >
+            {s.inside ? "Exit building [G]" : "Enter building [G]"}
+          </button>
+        </div>
+      )}
       <div className="objective-prompt">
         <span>
           {s.stage === "driving"
@@ -548,7 +720,7 @@ export default function GameScreen({
         <button onClick={action}>
           {s.stage === "driving" &&
           s.onboard.length &&
-          distance(s.car, HOSPITAL) < 9
+          distance(s.car, s.hospital) < 9
             ? "Hand over patients"
             : s.stage === "driving"
               ? "Step out [E]"
