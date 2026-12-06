@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   CITY,
+  CITY_HOSPITALS,
+  cityRoute,
   DISTRICTS,
   cityChunk,
   homePosition,
@@ -17,20 +19,20 @@ import { LEVELS, HOMES, HOSPITAL } from "./model";
 import { RescueSession, emptyControls, door, distance } from "./session";
 const free = () => new RescueSession({ ...LEVELS[0], mode: "free", limit: 0 });
 describe("additive Mumbai-inspired streamed city", () => {
-  it("addresses exactly 500,000 homes without allocating them globally", () => {
-    expect(CITY.columns * CITY.rows * CITY.homesPerChunk).toBe(500000);
+  it("addresses exactly 900,000 homes without allocating them globally", () => {
+    expect(CITY.columns * CITY.rows * CITY.homesPerChunk).toBe(900000);
     for (let i = 0; i < 16; i++) {
       expect(homePosition(i)).toEqual(HOMES[i]);
       expect(homeDoor(i)).toEqual(door(i));
     }
-    expect(homePosition(499999)).toEqual({
-      x: 249 * 240 + 78,
-      z: 124 * 240 + 78,
+    expect(homePosition(899999)).toEqual({
+      x: 374 * 240 + 78,
+      z: 149 * 240 + 78,
     });
-    expect(() => homePosition(500000)).toThrow();
+    expect(() => homePosition(900000)).toThrow();
     expect(() => homePosition(-1)).toThrow();
     expect(() => homePosition(NaN)).toThrow();
-    expect(() => cityChunk(250, 0)).toThrow();
+    expect(() => cityChunk(375, 0)).toThrow();
   });
   it("generates deterministic bounded chunks and all requested amenity classes", () => {
     const a = cityChunk(100, 60);
@@ -40,7 +42,6 @@ describe("additive Mumbai-inspired streamed city", () => {
       expect.arrayContaining([
         "mall",
         "station",
-        "hospital",
         "school",
         "market",
         "industrial",
@@ -50,9 +51,9 @@ describe("additive Mumbai-inspired streamed city", () => {
     expect(nearbyChunks({ x: 24000, z: 14400 })).toHaveLength(9);
     expect(nearbyChunks({ x: 0, z: 0 })).toHaveLength(4);
     expect(() => nearbyChunks({ x: 0, z: 0 }, 100)).toThrow();
-    expect(new Set(a.buildings.map((b) => b.id)).size).toBe(23);
+    expect(new Set(a.buildings.map((b) => b.id)).size).toBe(22);
   });
-  it("gives all nine districts a valid road spawn and nearby hospital", () => {
+  it("gives all seven cities a valid road spawn and nearby hospital", () => {
     for (let i = 0; i < DISTRICTS.length; i++) {
       const p = districtSpawn(i);
       expect(cityRoad(p)).toBe(true);
@@ -68,7 +69,7 @@ describe("additive Mumbai-inspired streamed city", () => {
     expect(cityWater({ x: 240, z: 96 })).toBe(false);
   });
   it("preserves the seven existing missions, profile boundary and campaign map edge", () => {
-    expect(LEVELS).toHaveLength(7);
+    expect(LEVELS).toHaveLength(1800);
     const s = new RescueSession(LEVELS[0]);
     expect(s.cityEnabled).toBe(false);
     s.car = { x: 0, z: -96, angle: Math.PI, speed: 15 };
@@ -88,7 +89,7 @@ describe("additive Mumbai-inspired streamed city", () => {
   });
   it("travels using the same session and gives local optional calls, never campaign progress", () => {
     const s = free();
-    expect(s.travelDistrict(8)).toBe(true);
+    expect(s.travelDistrict(6)).toBe(true);
     expect(s.mission.mode).toBe("free");
     expect(s.calls).toHaveLength(2);
     for (const call of s.calls) {
@@ -214,7 +215,7 @@ it("bounds streamed residency across travel and releases scene resources", () =>
     scenery = new CityScenery(root),
     geometries = new Set<Three.BufferGeometry>();
   for (let pass = 0; pass < 3; pass++)
-    for (let id = 0; id < 9; id++) {
+    for (let id = 0; id < 7; id++) {
       scenery.update(districtSpawn(id));
       expect(scenery.residentChunks).toBeLessThanOrEqual(9);
       expect(scenery.residentBuildings).toBeLessThanOrEqual(207);
@@ -226,4 +227,28 @@ it("bounds streamed residency across travel and releases scene resources", () =>
   expect(geometries.size).toBe(1);
   scenery.dispose();
   expect(root.children).toHaveLength(0);
+});
+
+it("provides exactly seven global hospitals and a bounded connected road graph", () => {
+  expect(DISTRICTS).toHaveLength(7);
+  expect(CITY_HOSPITALS).toHaveLength(7);
+  for (const h of CITY_HOSPITALS) {
+    const c = chunkAt(h);
+    expect(
+      c.x === 0 && c.z === 0
+        ? 1
+        : cityChunk(c.x, c.z).buildings.filter((b) => b.kind === "hospital")
+            .length,
+    ).toBe(1);
+  }
+  const from = homeDoor(899999),
+    to = nearestCityHospital(from),
+    route = cityRoute(from, to);
+  expect(route).toHaveLength(6);
+  expect(route[0]).toEqual(from);
+  expect(route[5]).toEqual(to);
+  for (let i = 1; i < route.length; i++)
+    expect(route[i].x === route[i - 1].x || route[i].z === route[i - 1].z).toBe(
+      true,
+    );
 });

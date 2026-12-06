@@ -1,3 +1,4 @@
+import { DISTRICTS } from "./city";
 import { useEffect, useState } from "react";
 import {
   Activity,
@@ -31,6 +32,7 @@ import {
 } from "./rewards";
 import {
   LEVELS,
+  CAMPAIGN_SIZE,
   VEHICLES,
   HOMES,
   readProfile,
@@ -62,6 +64,7 @@ export default function DriveApp() {
     [engineError, setEngineError] = useState(false),
     [session, setSession] = useState<RescueSession | null>(null),
     [result, setResult] = useState<Finish | null>(null);
+  const [levelPage, setLevelPage] = useState(0);
   const [selectedVehicle, setSelectedVehicle] = useState(profile.selected),
     [reveal, setReveal] = useState(100);
   useEffect(() => {
@@ -89,6 +92,7 @@ export default function DriveApp() {
       0,
     );
   const navigate = (v: View) => {
+    if (v === "levels") setLevelPage(Math.floor((available - 1) / 12));
     setView(v);
     setResult(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -474,7 +478,7 @@ export default function DriveApp() {
               <div>
                 <b>
                   {completed}
-                  <small>/ 7</small>
+                  <small>/ {CAMPAIGN_SIZE}</small>
                 </b>
                 <span>SHIFTS COMPLETED</span>
               </div>
@@ -482,13 +486,16 @@ export default function DriveApp() {
                 <b>
                   {stars}
                   <Star size={17} />
-                  <small>/ 21</small>
+                  <small>/ {CAMPAIGN_SIZE * 3}</small>
                 </b>
                 <span>STARS EARNED</span>
               </div>
               <div className="ribbon-progress">
                 <div>
-                  {LEVELS.map((l) => (
+                  {LEVELS.slice(
+                    Math.floor((available - 1) / 200) * 200,
+                    Math.floor((available - 1) / 200) * 200 + 7,
+                  ).map((l) => (
                     <i
                       key={l.id}
                       className={
@@ -502,7 +509,7 @@ export default function DriveApp() {
                   ))}
                 </div>
                 <span>
-                  {completed === 7
+                  {completed === CAMPAIGN_SIZE
                     ? "An entire city, a little safer."
                     : "A new level. A little more courage."}
                 </span>
@@ -528,7 +535,7 @@ export default function DriveApp() {
                   icon={Flag}
                   index="01"
                   title="The campaign"
-                  text="Seven shifts. Bigger challenges. Earn 1,000 coins for every first completion."
+                  text="1,800 shifts across nine stages. Earn 1,000 coins for every first completion."
                   label="Choose a level"
                   color="orange"
                   onClick={() => navigate("levels")}
@@ -582,7 +589,7 @@ export default function DriveApp() {
         ) : view === "levels" ? (
           <>
             <PageIntro
-              eyebrow="SEVEN SHIFTS. ONE PURPOSE."
+              eyebrow="1,800 SHIFTS. NINE STAGES. ONE PURPOSE."
               title={
                 <>
                   A little braver.
@@ -597,95 +604,141 @@ export default function DriveApp() {
               <b>1,000 coins</b> for each level’s first completion.
               <span>Replays improve stars, not your coin balance.</span>
             </div>
+            <div className="level-pagination" aria-label="Campaign pages">
+              <button
+                disabled={levelPage === 0}
+                onClick={() => setLevelPage((p) => p - 1)}
+              >
+                Previous
+              </button>
+              <label>
+                Levels page{" "}
+                <select
+                  aria-label="Levels page"
+                  value={levelPage}
+                  onChange={(e) => setLevelPage(Number(e.target.value))}
+                >
+                  {Array.from(
+                    { length: Math.ceil(CAMPAIGN_SIZE / 12) },
+                    (_, p) => (
+                      <option key={p} value={p}>
+                        {p * 12 + 1}–{Math.min(CAMPAIGN_SIZE, (p + 1) * 12)}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </label>
+              <button
+                onClick={() => setLevelPage(Math.floor((available - 1) / 12))}
+              >
+                Current level
+              </button>
+              <button
+                disabled={(levelPage + 1) * 12 >= CAMPAIGN_SIZE}
+                onClick={() => setLevelPage((p) => p + 1)}
+              >
+                Next
+              </button>
+            </div>
             <div className="campaign-grid">
-              {LEVELS.map((level, i) => {
-                const record = profile.completed[level.id],
-                  locked = level.id > available;
-                return (
-                  <article
-                    className={`campaign-card ${locked ? "locked" : ""}`}
-                    key={level.id}
-                  >
-                    <div className={`level-art art-${i}`}>
-                      <span className="level-no">0{level.id}</span>
-                      <div className="mini-houses">
-                        <i />
-                        <i />
-                        <i />
-                      </div>
-                      <span className="weather-chip">
-                        {level.weather === "night"
-                          ? "☾ NIGHT SHIFT"
-                          : level.weather === "rain"
-                            ? "☂ RAINY ROADS"
-                            : level.id < 3
-                              ? "☀ CLEAR SKIES"
-                              : "↗ CITY TRAFFIC"}
-                      </span>
-                      {locked && (
-                        <span className="lock-medal">
-                          <Lock size={21} />
+              {LEVELS.slice(levelPage * 12, (levelPage + 1) * 12).map(
+                (level) => {
+                  const i = level.id - 1;
+                  const record = profile.completed[level.id],
+                    locked = level.id > available;
+                  return (
+                    <article
+                      className={`campaign-card ${locked ? "locked" : ""}`}
+                      key={level.id}
+                    >
+                      <div className={`level-art art-${i % 7}`}>
+                        <span className="level-no">
+                          {String(level.id).padStart(2, "0")}
                         </span>
-                      )}
-                    </div>
-                    <div className="campaign-body">
-                      <div className="card-eyebrow">
-                        {level.subtitle}
-                        <span>
-                          {record
-                            ? "COMPLETED"
-                            : locked
-                              ? "LOCKED"
-                              : "READY TO DRIVE"}
-                        </span>
-                      </div>
-                      <h2>{level.name}</h2>
-                      <p>{level.description}</p>
-                      <div className="campaign-facts">
-                        <span>
-                          <Heart size={13} />
-                          {level.houses.length}{" "}
-                          {level.houses.length === 1 ? "patient" : "patients"}
-                        </span>
-                        <span>{fmt(level.limit)} budget</span>
-                        <span>
-                          {i < 2 ? "Easy" : i < 5 ? "Medium" : "Advanced"}
-                        </span>
-                      </div>
-                      <div className="campaign-bottom">
-                        <div className="tiny-stars">
-                          {[1, 2, 3].map((n) => (
-                            <Star
-                              key={n}
-                              size={14}
-                              fill={
-                                record && record.stars >= n
-                                  ? "currentColor"
-                                  : "none"
-                              }
-                            />
-                          ))}
+                        <div className="mini-houses">
+                          <i />
+                          <i />
+                          <i />
                         </div>
-                        <button
-                          disabled={locked || !engine}
-                          onClick={() => start(level)}
-                        >
-                          {locked ? (
-                            <>
-                              <Lock size={13} /> Complete level {i}
-                            </>
-                          ) : (
-                            <>
-                              {record ? "Replay shift" : "Start shift"}{" "}
-                              <ArrowRight size={15} />
-                            </>
-                          )}
-                        </button>
+                        <span className="weather-chip">
+                          {level.weather === "night"
+                            ? "☾ NIGHT SHIFT"
+                            : level.weather === "rain"
+                              ? "☂ RAINY ROADS"
+                              : level.id < 3
+                                ? "☀ CLEAR SKIES"
+                                : "↗ CITY TRAFFIC"}
+                        </span>
+                        {locked && (
+                          <span className="lock-medal">
+                            <Lock size={21} />
+                          </span>
+                        )}
                       </div>
-                    </div>
-                  </article>
-                );
-              })}
+                      <div className="campaign-body">
+                        <div className="card-eyebrow">
+                          {level.subtitle}
+                          <span>
+                            {record
+                              ? "COMPLETED"
+                              : locked
+                                ? "LOCKED"
+                                : "READY TO DRIVE"}
+                          </span>
+                        </div>
+                        <h2>{level.name}</h2>
+                        <p>
+                          {level.cityDistrict !== undefined
+                            ? `${DISTRICTS[level.cityDistrict].name} · `
+                            : ""}
+                          {level.description}
+                        </p>
+                        <div className="campaign-facts">
+                          <span>
+                            <Heart size={13} />
+                            {level.houses.length}{" "}
+                            {level.houses.length === 1 ? "patient" : "patients"}
+                          </span>
+                          <span>{fmt(level.limit)} budget</span>
+                          <span>
+                            {i < 2 ? "Easy" : i < 5 ? "Medium" : "Advanced"}
+                          </span>
+                        </div>
+                        <div className="campaign-bottom">
+                          <div className="tiny-stars">
+                            {[1, 2, 3].map((n) => (
+                              <Star
+                                key={n}
+                                size={14}
+                                fill={
+                                  record && record.stars >= n
+                                    ? "currentColor"
+                                    : "none"
+                                }
+                              />
+                            ))}
+                          </div>
+                          <button
+                            disabled={locked || !engine}
+                            onClick={() => start(level)}
+                          >
+                            {locked ? (
+                              <>
+                                <Lock size={13} /> Complete level {i}
+                              </>
+                            ) : (
+                              <>
+                                {record ? "Replay shift" : "Start shift"}{" "}
+                                <ArrowRight size={15} />
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                },
+              )}
             </div>
           </>
         ) : view === "garage" ? (

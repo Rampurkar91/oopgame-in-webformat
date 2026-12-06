@@ -1,4 +1,11 @@
-import { CITY, DISTRICTS, chunkAt, nearbyChunks } from "./city";
+import {
+  CITY,
+  DISTRICTS,
+  CITY_HOSPITALS,
+  cityRoute,
+  chunkAt,
+  nearbyChunks,
+} from "./city";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -106,6 +113,21 @@ export function Minimap({
               )}
             </g>
           ))}
+        {s.event && (
+          <path
+            d={`M${x(s.eventOrigin.x - 6)} ${z(s.eventOrigin.z - 25)}h${12 * 0.55}`}
+            stroke="#f04452"
+            strokeWidth="4"
+          />
+        )}
+        <polyline
+          points={cityRoute(s.actor, s.target)
+            .map((p) => `${x(p.x)},${z(p.z)}`)
+            .join(" ")}
+          fill="none"
+          stroke="#1677ff"
+          strokeWidth="1.5"
+        />
         <rect
           x={x(hospital.x) - 4}
           y={z(hospital.z) - 4}
@@ -626,12 +648,60 @@ export default function GameScreen({
             {CITY.homes.toLocaleString("en-IN")} addressable homes, streamed
             nearby.
           </p>
+          <svg
+            viewBox="0 0 330 92"
+            role="img"
+            aria-label="Seven city road network"
+            style={{ width: "100%" }}
+          >
+            <path d="M22 35H307" stroke="#00d9ff" strokeWidth="3" />
+            {CITY_HOSPITALS.map((h, i) => (
+              <g key={h.id}>
+                <circle cx={22 + i * 47.5} cy="35" r="8" fill="#16c784" />
+                <text
+                  x={22 + i * 47.5}
+                  y="39"
+                  textAnchor="middle"
+                  fontSize="10"
+                  fill="#081426"
+                >
+                  H
+                </text>
+                <text
+                  x={22 + i * 47.5}
+                  y="61"
+                  textAnchor="middle"
+                  fontSize="7"
+                  fill="white"
+                >
+                  City {i + 1}
+                </text>
+                <text
+                  x={22 + i * 47.5}
+                  y="76"
+                  textAnchor="middle"
+                  fontSize="7"
+                  fill="white"
+                >
+                  {h.name.split(" ")[0]}
+                </text>
+              </g>
+            ))}
+          </svg>
+          <p>
+            Seven cities · seven hospitals · connected procedural roads. Blue
+            minimap line shows a road-corridor guide, not hazard-aware
+            navigation.
+          </p>
           <label>
-            Free-drive district travel
+            {s.mission.cityDistrict !== undefined
+              ? "Campaign area (travel locked during shift)"
+              : "Free-drive district travel"}
             <select
               aria-label="Travel to district"
               value=""
               disabled={
+                s.mission.mode !== "free" ||
                 s.paused ||
                 s.stage !== "driving" ||
                 Math.abs(s.car.speed) > 1 ||
@@ -717,6 +787,12 @@ export default function GameScreen({
               : "ON FOOT"}
         </span>
         <strong>{s.prompt}</strong>
+        {s.mission.cityDistrict !== undefined && (
+          <small className="simple-rescue-guide">
+            Follow blue route → stop → E to step out → E at the door → E to help
+            → treat → E to take outside → E at ambulance → hospital
+          </small>
+        )}
         <button onClick={action}>
           {s.stage === "driving" &&
           s.onboard.length &&
@@ -725,7 +801,9 @@ export default function GameScreen({
             : s.stage === "driving"
               ? "Step out [E]"
               : s.stage === "carrying"
-                ? "Load patient [E]"
+                ? s.inside && s.mission.cityDistrict !== undefined
+                  ? "Take patient outside [E]"
+                  : "Load patient [E]"
                 : "Interact [E]"}
         </button>
       </div>

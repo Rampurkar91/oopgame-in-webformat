@@ -23,6 +23,7 @@ function rescue(s: RescueSession, id: number) {
   // Arrange the actor at the doorway to isolate rescue interaction from steering physics.
   s.person = { ...d, angle: 0 };
   s.interact();
+  if (s.inside) s.interact();
   expect(s.stage).toBe("treating");
   s.aid(1);
   expect(s.aidStep).toBe(0);
@@ -35,6 +36,7 @@ function rescue(s: RescueSession, id: number) {
   s.aid(2);
   expect(s.stage).toBe("carrying");
   expect(s.current.status).toBe("carried");
+  if (s.inside) s.interact();
   s.person = { x: s.car.x, z: s.car.z, angle: 0 };
   s.interact();
   expect(s.current.status).toBe("onboard");
@@ -78,7 +80,7 @@ describe("driving and rescue simulation", () => {
       const s = new RescueSession(level);
       for (let i = 0; i < s.calls.length; i++) {
         rescue(s, i);
-        s.car = { ...HOSPITAL, angle: 0, speed: 0 };
+        s.car = { ...s.hospital, angle: 0, speed: 0 };
         s.interact();
       }
       expect(s.result).toBe("success");
@@ -94,7 +96,7 @@ describe("driving and rescue simulation", () => {
     expect(s.onboard.length).toBe(2);
     s.interact();
     expect(s.stage).toBe("driving");
-    s.car = { ...HOSPITAL, angle: 0, speed: 0 };
+    s.car = { ...s.hospital, angle: 0, speed: 0 };
     s.interact();
     expect(s.delivered).toBe(2);
     expect(s.result).toBe("success");

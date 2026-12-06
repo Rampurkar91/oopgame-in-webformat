@@ -587,6 +587,7 @@ export class RescueScene {
       mesh.rotation.y = c.angle;
     });
     this.fallen.visible = s.event;
+    this.fallen.position.set(s.eventOrigin.x, 0, s.eventOrigin.z);
     for (const child of this.scene.children) {
       if (child.userData.walker !== undefined) {
         const i = child.userData.walker;

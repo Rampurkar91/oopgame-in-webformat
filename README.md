@@ -1,5 +1,7 @@
 # Rescue Drive — Every Second. Every Life.
 
+> **Current expansion:** 1,800 campaign shifts (nine stages) across seven city areas, with seven hospitals and 900,000 procedurally addressable homes. Original levels 1–7 are unchanged. Levels 8–1,800 start in the large streamed city with indoor rescues, longer time budgets and simpler E-key interactions. See [current expansion notes](docs/CITY-900-EXPANSION.md). Older seven-/900-level figures below describe earlier releases.
+
 A playable, browser-based **3D ambulance rescue game**. Drive through a stylized neighbourhood, park, step out as a paramedic, help a patient with your partner, carry a stretcher back to the ambulance and deliver them to hospital.
 
 The new interface is focused on **Play, Levels, Garage and Friend challenges**, not the old command-centre dashboard.
@@ -135,4 +137,4 @@ All world geometry, textures/signs and siren tones are generated locally. No ext
 
 The existing game is being extended, not replaced. **Free drive** now adds a streamed Mumbai-inspired fictional city with nine districts and 500,000 deterministic home addresses, nearby amenities, lake crossings, local hospital handover and reusable cutaway building interiors. Choose **Play → Start free drive → City atlas**. Stop with no passengers before district travel, or use the continuous streets. On foot, **F** toggles a nearby door and **G** enters/exits; **E** retains treatment/loading. Touch buttons are available. New city calls require entry before treatment.
 
-The existing seven-level campaign, original neighbourhood, garage, rewards, saves, friend challenges and classic C++ sources are preserved. **Specialist vehicles, the expanded disaster system, 900 levels and online multiplayer are not implemented yet.** This increment does not require a backend/database and does not present RD1 sharing as multiplayer. See [the repository analysis, phased plan and file-by-file status](docs/CITY-UPGRADE-PLAN.md) for limitations and validation.
+The existing seven-level campaign, original neighbourhood, garage, rewards, saves, friend challenges and classic C++ sources are preserved. **Specialist vehicles, the expanded disaster system and online multiplayer are not implemented yet.** The 900-level campaign and updated seven-city/900,000-home data are now added; see the expansion notes. This increment does not require a backend/database and does not present RD1 sharing as multiplayer. See [the repository analysis, phased plan and file-by-file status](docs/CITY-UPGRADE-PLAN.md) for limitations and validation.
