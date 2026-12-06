@@ -1,3 +1,22 @@
+# Latest follow-up: simpler city campaigns and 1,800 levels
+
+The 900-shift increment below is historical. Current changes:
+
+- Campaign count is **1,800**, grouped into nine 200-level stages. Definitions 8–1,800 rotate among all seven city areas using their actual global home addresses and nearby hospital. Levels 1–7 are unchanged.
+- Added missions spawn at the relevant city hospital approach, with patients within 200 world units. Traffic loops and the timed fallen-tree closure are translated to that mission area. Roads and chunk streaming use the same existing renderer and session as Free Drive.
+- Larger map access is now integrated into campaign gameplay, not only exploration. The existing 900,000-home city dimensions are retained; this follow-up does not claim a further increase in address count or geographic fidelity.
+- New mission budgets are `600 + patientCount * 180` seconds; generated campaign patients start at 100 condition and use the original decay multiplier. The closure is delayed to 90 seconds. This is a more forgiving preset, not a claim of physical-device usability validation.
+- For added campaigns: stop/E exits the ambulance; E near the selected patient's doorway opens and enters; E helps; the original three aid buttons remain; E while carrying indoors takes the patient outside; E near the vehicle loads. Manual F/G controls still work. A short on-screen checklist explains the sequence. Free-drive controls are unchanged.
+- Campaign atlas travel is disabled in the UI and simulation: players must drive to complete the mission. Free-drive atlas travel remains available.
+- Old profile keys/schema remain. Completed levels 1–900 are preserved, level 901 unlocks after 900, and balances/records now support all 1,800 first clears (1,800,000 gross coins). The existing native-policy compatibility adapter scales its validated campaign/treasury limits; native binaries are unchanged.
+- Generated missions reuse existing mechanics and repeated procedural city blocks; these are not 1,800 individually authored maps or new disaster types. No online co-op, specialist vehicles or achievements are claimed.
+
+Validation: **1,831 unit tests passed**, including arranged rescue lifecycles for all 1,800 levels and city placement, event locality, E-key flow, save/unlock compatibility. **All eight existing browser tests passed**, updated to start level 1,800. A **ninth new browser test also passed**: real keyboard movement in City Response 9, locked campaign atlas, E-to-enter/help, ordered aid and E-to-exit carrying. The production build and both actual WASM integration suites passed. The tests are not 1,800 manually driven route/time proofs; the existing non-fatal graphics chunk-size warning remains.
+
+Modified existing files: `model.ts` (mission city metadata/shared origin helper/generation/save limits), `city.ts` (reuse shared city start/dimensions), `session.ts` (campaign initialization/translated traffic and closure/simpler guarded interactions), `scene.ts` (translated closure geometry), `DriveApp.tsx` (updated totals/city labels), `GameScreen.tsx` and `drive.css` (checklist and locked travel), existing tests and this documentation. No replacement game or new backend was introduced.
+
+---
+
 # Existing-game expansion: 9 lakh homes and 900 shifts
 
 ## Implemented

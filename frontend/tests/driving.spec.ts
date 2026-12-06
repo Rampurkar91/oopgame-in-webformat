@@ -409,15 +409,15 @@ test("same free-drive session streams districts and rescues a patient from an in
   expect(errors).toEqual([]);
 });
 
-test("900-level campaign paginates without rendering 900 cards and opens the last unlocked shift", async ({
+test("1800-level campaign paginates without rendering 1800 cards and opens the last unlocked shift", async ({
   page,
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Levels", exact: true }).click();
   await expect(page.locator(".campaign-card")).toHaveCount(12);
-  await page.getByLabel("Levels page", { exact: true }).selectOption("74");
+  await page.getByLabel("Levels page", { exact: true }).selectOption("149");
   await expect(page.locator(".campaign-card").last()).toContainText(
-    "City Response 900",
+    "City Response 1800",
   );
   await expect(
     page.locator(".campaign-card").last().getByRole("button"),
@@ -426,9 +426,12 @@ test("900-level campaign paginates without rendering 900 cards and opens the las
     (p) => localStorage.setItem("rescue-drive-profile", JSON.stringify(p)),
     {
       ...fresh,
-      coins: 899000,
+      coins: 1799000,
       completed: Object.fromEntries(
-        Array.from({ length: 899 }, (_, i) => [i + 1, { stars: 3, time: 100 }]),
+        Array.from({ length: 1799 }, (_, i) => [
+          i + 1,
+          { stars: 3, time: 100 },
+        ]),
       ),
     },
   );
@@ -438,9 +441,72 @@ test("900-level campaign paginates without rendering 900 cards and opens the las
   ).toBeEnabled();
   await page.getByRole("button", { name: "Levels", exact: true }).click();
   await expect(page.getByLabel("Levels page", { exact: true })).toHaveValue(
-    "74",
+    "149",
   );
   await page.locator(".campaign-card").last().getByRole("button").click();
-  await expect(page.locator(".game-title")).toContainText("City Response 900");
+  await expect(page.locator(".game-title")).toContainText("City Response 1800");
   await expect(page.locator(".game-canvas canvas")).toBeVisible();
+});
+
+test("city campaign uses the simpler E-key indoor rescue with the atlas travel locked", async ({
+  page,
+}) => {
+  test.setTimeout(150000);
+  await page.goto("/");
+  await page.evaluate(
+    (p) => localStorage.setItem("rescue-drive-profile", JSON.stringify(p)),
+    {
+      ...fresh,
+      completed: Object.fromEntries(
+        Array.from({ length: 8 }, (_, i) => [i + 1, { stars: 2, time: 200 }]),
+      ),
+    },
+  );
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Start your shift" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Levels", exact: true }).click();
+  await page.locator(".campaign-card").nth(8).getByRole("button").click();
+  await expect(page.locator(".game-title")).toContainText("City Response 9");
+  await page.locator(".city-explorer summary").click();
+  await expect(page.getByLabel("Travel to district")).toBeDisabled();
+  await page.locator(".city-explorer summary").click();
+  await page.keyboard.press("e");
+  const z = async () =>
+    (Number(
+      await page.locator(".game-map-wrap svg circle").last().getAttribute("cy"),
+    ) -
+      90) /
+    0.55;
+  await page.keyboard.down("ArrowUp");
+  await expect
+    .poll(z, { timeout: 12000, intervals: [100, 150] })
+    .toBeLessThan(71.5);
+  await page.keyboard.up("ArrowUp");
+  await page.keyboard.down("ArrowRight");
+  await expect(
+    page.getByText("E · Open door & enter patient’s home", { exact: true }),
+  ).toBeVisible({ timeout: 30000 });
+  await page.keyboard.up("ArrowRight");
+  await page.keyboard.press("e");
+  await expect(page.locator(".city-building-actions")).toContainText("INSIDE");
+  await page.keyboard.press("e");
+  await expect(
+    page.getByRole("heading", { name: "Let’s get them ready." }),
+  ).toBeVisible();
+  for (const name of [
+    "Prepare the kit",
+    "Secure the bandage",
+    "Stabilize for transport",
+  ])
+    await page.getByRole("button", { name: new RegExp(name) }).click();
+  await expect(
+    page.getByText("E · Take patient outside", { exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("e");
+  await expect(page.locator(".city-building-actions")).not.toContainText(
+    "INSIDE",
+  );
+  await expect(page.getByText("TEAM LIFT", { exact: true })).toBeVisible();
 });

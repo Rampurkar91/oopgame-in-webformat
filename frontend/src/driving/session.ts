@@ -95,6 +95,12 @@ export class RescueSession {
     vehicle = 0,
   ) {
     this.vehicle = VEHICLES[vehicle] || VEHICLES[0];
+    if (mission.cityDistrict !== undefined) {
+      const p = districtSpawn(mission.cityDistrict);
+      this.car = { ...p, angle: Math.PI, speed: 0 };
+      this.person = { ...p, angle: 0 };
+      this.trace = [{ ...p }];
+    }
     this.calls = mission.houses.map((h, i) => this.makeCall(h, i));
     if (mission.traffic)
       this.traffic = Array.from({ length: 6 }, (_, i) => ({
@@ -127,7 +133,14 @@ export class RescueSession {
         id % 3
       ],
       status: "waiting",
-      condition: house >= 16 ? (id % 2 === 0 ? 88 : 76) : 100,
+      condition:
+        this.mission.cityDistrict !== undefined
+          ? 100
+          : house >= 16
+            ? id % 2 === 0
+              ? 88
+              : 76
+            : 100,
       injury:
         house >= 16
           ? id % 2 === 0
@@ -137,9 +150,18 @@ export class RescueSession {
       priority: house >= 16 ? (id % 2 === 0 ? 2 : 1) : 3,
     };
   }
-  /** The original bounded campaign remains unchanged. City streaming is opt-in via free drive. */
+  /** Original levels remain bounded; added campaigns and free drive share city streaming. */
   get cityEnabled() {
-    return this.mission.mode === "free";
+    return (
+      this.mission.mode === "free" || this.mission.cityDistrict !== undefined
+    );
+  }
+  get eventOrigin(): Point {
+    const p =
+      this.mission.cityDistrict !== undefined
+        ? districtSpawn(this.mission.cityDistrict)
+        : { x: 0, z: 76 };
+    return { x: p.x, z: p.z - 76 };
   }
   get hospital(): Point {
     return this.cityEnabled ? nearestCityHospital(this.car) : HOSPITAL;
@@ -210,7 +232,10 @@ export class RescueSession {
     return true;
   }
   private canTreat() {
-    if (this.current.house >= 16 && this.cityEnabled)
+    if (
+      (this.current.house >= 16 || this.mission.cityDistrict !== undefined) &&
+      this.cityEnabled
+    )
       return (
         this.inside?.home === this.current.house &&
         distance(this.person, homePositionForCall(this.current.house)) < 3
@@ -221,7 +246,7 @@ export class RescueSession {
   private collisionBuildings: ReturnType<typeof cityChunk>["buildings"] = [];
   travelDistrict(id: number) {
     if (
-      !this.cityEnabled ||
+      this.mission.mode !== "free" ||
       this.paused ||
       this.result ||
       this.stage !== "driving" ||
@@ -353,6 +378,14 @@ export class RescueSession {
     }
     if (this.stage === "treating") return;
     if (
+      this.inside &&
+      this.stage === "carrying" &&
+      this.mission.cityDistrict !== undefined
+    ) {
+      this.enterExitBuilding();
+      return;
+    }
+    if (
       this.stage === "walking" &&
       this.current.status === "waiting" &&
       this.canTreat()
@@ -367,14 +400,22 @@ export class RescueSession {
     }
     if (
       this.cityEnabled &&
-      this.current.house >= 16 &&
+      (this.current.house >= 16 || this.mission.cityDistrict !== undefined) &&
       !this.inside &&
       this.current.status === "waiting" &&
       distance(this.person, door(this.current.house)) < 5
     ) {
-      this.radio(
-        "Morgan: The patient is indoors. Open the door with F, then enter with G.",
-      );
+      if (this.mission.cityDistrict !== undefined) {
+        this.openDoors.add(`home-${this.current.house}`);
+        this.cityRevision++;
+        this.enterExitBuilding();
+        this.radio(
+          "Morgan: Door open. We are inside. Press E to help the patient.",
+        );
+      } else
+        this.radio(
+          "Morgan: The patient is indoors. Open the door with F, then enter with G.",
+        );
       return;
     }
     if (!this.inside && distance(this.person, this.car) < 5) {
@@ -448,8 +489,8 @@ export class RescueSession {
       ) ||
       (Math.abs(p.x + 28) < 11 + radius && Math.abs(p.z - 43) < 8 + radius) ||
       (this.event &&
-        Math.abs(p.x) < 7 + radius &&
-        Math.abs(p.z + 25) < 2 + radius)
+        Math.abs(p.x - this.eventOrigin.x) < 7 + radius &&
+        Math.abs(p.z - this.eventOrigin.z + 25) < 2 + radius)
     );
   }
   private hit() {
@@ -471,7 +512,11 @@ export class RescueSession {
     this.elapsed += dt;
     this.impactCooldown = Math.max(0, this.impactCooldown - dt);
     this.warning -= dt;
-    if (this.mission.events && !this.event && this.elapsed > 25) {
+    if (
+      this.mission.events &&
+      !this.event &&
+      this.elapsed > (this.mission.cityDistrict !== undefined ? 90 : 25)
+    ) {
       this.event = true;
       this.radio(
         "Dispatch: Fallen tree on Central Avenue north of the square. Use a cross street.",
@@ -501,6 +546,8 @@ export class RescueSession {
         t.z = -60 + offset;
         t.angle = -Math.PI / 2;
       }
+      t.x += this.eventOrigin.x;
+      t.z += this.eventOrigin.z;
     }
     if (this.stage === "driving") {
       const oldSpeed = this.car.speed;
@@ -590,7 +637,11 @@ export class RescueSession {
             0,
             c.condition -
               dt *
-                (c.house >= 16 ? (c.priority === 1 ? 1.8 : 1.3) : 1) *
+                (c.house >= 16 && this.mission.cityDistrict === undefined
+                  ? c.priority === 1
+                    ? 1.8
+                    : 1.3
+                  : 1) *
                 (c.status === "onboard"
                   ? this.vehicle.id === 3
                     ? 0.018
@@ -632,7 +683,17 @@ export class RescueSession {
     if (this.stage === "treating")
       return "Complete the three fictional first-aid steps";
     if (this.stage === "carrying" && this.inside)
-      return "G · Exit building with the stretcher";
+      return this.mission.cityDistrict !== undefined
+        ? "E · Take patient outside"
+        : "G · Exit building with the stretcher";
+    if (
+      this.mission.cityDistrict !== undefined &&
+      this.stage === "walking" &&
+      !this.inside &&
+      this.current.status === "waiting" &&
+      distance(this.person, door(this.current.house)) < 5
+    )
+      return "E · Open door & enter patient’s home";
     if (this.stage === "carrying")
       return !this.inside && distance(this.person, this.car) < 5
         ? "E · Load patient & enter ambulance"
@@ -658,13 +719,19 @@ export class RescueSession {
     return "Park near the call, then E · Step out";
   }
   replay(): Replay {
+    const origin =
+      this.mission.cityDistrict !== undefined
+        ? this.eventOrigin
+        : { x: 0, z: 0 };
+    const local = (points: Point[]) =>
+      points.map((p) => ({ x: p.x - origin.x, z: p.z - origin.z }));
     return {
       name: this.mission.name,
       duration: this.elapsed,
-      trace: this.trace,
-      impacts: this.impacts,
-      rescues: this.rescues,
-      pickups: this.pickups,
+      trace: local(this.trace),
+      impacts: local(this.impacts),
+      rescues: local(this.rescues),
+      pickups: local(this.pickups),
     };
   }
 }

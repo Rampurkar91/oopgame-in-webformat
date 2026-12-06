@@ -86,7 +86,7 @@ const expanded = campaignPolicy(e),
   expandedGrade = (d) =>
     JSON.parse(expanded.evaluateDrivingResult(JSON.stringify(d)));
 let treasury = 0;
-for (let level = 1; level <= 900; level++) {
+for (let level = 1; level <= 1800; level++) {
   assert.equal(expandedGrade({ ...data, level }).coins, 1000);
   assert.equal(
     expandedGrade({ ...data, level, completedBefore: true }).coins,
@@ -94,24 +94,25 @@ for (let level = 1; level <= 900; level++) {
   );
   treasury += expandedGrade({ ...data, level }).coins;
 }
-assert.equal(treasury, 900000);
-assert.ok(expandedGrade({ ...data, level: 901 }).error);
+assert.equal(treasury, 1800000);
+assert.ok(expandedGrade({ ...data, level: 1801 }).error);
 assert.ok(expandedGrade({ ...data, level: 0 }).error);
 assert.equal(
-  expandedGrade({ ...data, level: 900, condition: 0 }).success,
+  expandedGrade({ ...data, level: 1800, condition: 0 }).success,
   false,
 );
-assert.equal(expandedGrade({ ...data, level: 900, mode: "custom" }).coins, 0);
+assert.equal(expandedGrade({ ...data, level: 1800, mode: "custom" }).coins, 0);
 assert.equal(
-  JSON.parse(expanded.purchaseDrivingVehicle(3, 900000, 900, false)).remaining,
-  896000,
+  JSON.parse(expanded.purchaseDrivingVehicle(3, 1800000, 1800, false))
+    .remaining,
+  1796000,
 );
 assert.ok(
-  JSON.parse(expanded.purchaseDrivingVehicle(3, 900001, 900, false)).error,
+  JSON.parse(expanded.purchaseDrivingVehicle(3, 1800001, 900, false)).error,
 );
 assert.ok(
   JSON.parse(expanded.purchaseDrivingVehicle(3, 900000, 2, false)).error,
 );
 console.log(
-  "Expanded campaign adapter + actual C++ WASM: all 900 first clears/replays, last-level grading and large-wallet purchases passed.",
+  "Expanded campaign adapter + actual C++ WASM: all 1800 first clears/replays, last-level grading and large-wallet purchases passed.",
 );

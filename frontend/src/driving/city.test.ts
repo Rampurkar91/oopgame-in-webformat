@@ -69,7 +69,7 @@ describe("additive Mumbai-inspired streamed city", () => {
     expect(cityWater({ x: 240, z: 96 })).toBe(false);
   });
   it("preserves the seven existing missions, profile boundary and campaign map edge", () => {
-    expect(LEVELS).toHaveLength(900);
+    expect(LEVELS).toHaveLength(1800);
     const s = new RescueSession(LEVELS[0]);
     expect(s.cityEnabled).toBe(false);
     s.car = { x: 0, z: -96, angle: Math.PI, speed: 15 };

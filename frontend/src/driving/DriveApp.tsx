@@ -1,3 +1,4 @@
+import { DISTRICTS } from "./city";
 import { useEffect, useState } from "react";
 import {
   Activity,
@@ -492,8 +493,8 @@ export default function DriveApp() {
               <div className="ribbon-progress">
                 <div>
                   {LEVELS.slice(
-                    Math.floor((available - 1) / 100) * 100,
-                    Math.floor((available - 1) / 100) * 100 + 7,
+                    Math.floor((available - 1) / 200) * 200,
+                    Math.floor((available - 1) / 200) * 200 + 7,
                   ).map((l) => (
                     <i
                       key={l.id}
@@ -534,7 +535,7 @@ export default function DriveApp() {
                   icon={Flag}
                   index="01"
                   title="The campaign"
-                  text="900 shifts across nine stages. Earn 1,000 coins for every first completion."
+                  text="1,800 shifts across nine stages. Earn 1,000 coins for every first completion."
                   label="Choose a level"
                   color="orange"
                   onClick={() => navigate("levels")}
@@ -588,7 +589,7 @@ export default function DriveApp() {
         ) : view === "levels" ? (
           <>
             <PageIntro
-              eyebrow="900 SHIFTS. NINE STAGES. ONE PURPOSE."
+              eyebrow="1,800 SHIFTS. NINE STAGES. ONE PURPOSE."
               title={
                 <>
                   A little braver.
@@ -686,7 +687,12 @@ export default function DriveApp() {
                           </span>
                         </div>
                         <h2>{level.name}</h2>
-                        <p>{level.description}</p>
+                        <p>
+                          {level.cityDistrict !== undefined
+                            ? `${DISTRICTS[level.cityDistrict].name} · `
+                            : ""}
+                          {level.description}
+                        </p>
                         <div className="campaign-facts">
                           <span>
                             <Heart size={13} />

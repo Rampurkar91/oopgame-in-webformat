@@ -3254,3 +3254,14 @@ input[type="checkbox"] {
   max-height: 65vh;
   overflow: auto;
 }
+.simple-rescue-guide {
+  display: block;
+  max-width: 320px;
+  font-size: 9px;
+  line-height: 1.5;
+  color: #e3f5ef;
+  margin: 8px auto;
+}
+.city-explorer[open] {
+  max-height: 50vh;
+}

@@ -113,6 +113,13 @@ export function Minimap({
               )}
             </g>
           ))}
+        {s.event && (
+          <path
+            d={`M${x(s.eventOrigin.x - 6)} ${z(s.eventOrigin.z - 25)}h${12 * 0.55}`}
+            stroke="#f04452"
+            strokeWidth="4"
+          />
+        )}
         <polyline
           points={cityRoute(s.actor, s.target)
             .map((p) => `${x(p.x)},${z(p.z)}`)
@@ -687,11 +694,14 @@ export default function GameScreen({
             navigation.
           </p>
           <label>
-            Free-drive district travel
+            {s.mission.cityDistrict !== undefined
+              ? "Campaign area (travel locked during shift)"
+              : "Free-drive district travel"}
             <select
               aria-label="Travel to district"
               value=""
               disabled={
+                s.mission.mode !== "free" ||
                 s.paused ||
                 s.stage !== "driving" ||
                 Math.abs(s.car.speed) > 1 ||
@@ -777,6 +787,12 @@ export default function GameScreen({
               : "ON FOOT"}
         </span>
         <strong>{s.prompt}</strong>
+        {s.mission.cityDistrict !== undefined && (
+          <small className="simple-rescue-guide">
+            Follow blue route → stop → E to step out → E at the door → E to help
+            → treat → E to take outside → E at ambulance → hospital
+          </small>
+        )}
         <button onClick={action}>
           {s.stage === "driving" &&
           s.onboard.length &&
@@ -785,7 +801,9 @@ export default function GameScreen({
             : s.stage === "driving"
               ? "Step out [E]"
               : s.stage === "carrying"
-                ? "Load patient [E]"
+                ? s.inside && s.mission.cityDistrict !== undefined
+                  ? "Take patient outside [E]"
+                  : "Load patient [E]"
                 : "Interact [E]"}
         </button>
       </div>

@@ -1,6 +1,6 @@
 # Rescue Drive — Every Second. Every Life.
 
-> **Current expansion:** 900 campaign shifts (nine stages), seven city areas, seven hospitals and 900,000 procedurally addressable homes. Original levels 1–7 are unchanged; levels 8–900 reuse the neighbourhood rescue rules with generated variations. The larger streamed city is explored in Free Drive. See [current expansion notes](docs/CITY-900-EXPANSION.md). Older seven-level figures below describe the original release.
+> **Current expansion:** 1,800 campaign shifts (nine stages) across seven city areas, with seven hospitals and 900,000 procedurally addressable homes. Original levels 1–7 are unchanged. Levels 8–1,800 start in the large streamed city with indoor rescues, longer time budgets and simpler E-key interactions. See [current expansion notes](docs/CITY-900-EXPANSION.md). Older seven-/900-level figures below describe earlier releases.
 
 A playable, browser-based **3D ambulance rescue game**. Drive through a stylized neighbourhood, park, step out as a paramedic, help a patient with your partner, carry a stretcher back to the ambulance and deliver them to hospital.
 

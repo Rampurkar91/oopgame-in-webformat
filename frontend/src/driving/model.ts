@@ -13,6 +13,7 @@ export interface Mission {
   events: boolean;
   mode: Mode;
   difficultyStage?: number;
+  cityDistrict?: number;
 }
 export const HOMES: Point[] = Array.from({ length: 16 }, (_, i) => ({
   x: [-78, -36, 24, 78][i % 4],
@@ -112,22 +113,41 @@ export const LEVELS: Mission[] = [
     mode: "campaign",
   },
 ];
-export const CAMPAIGN_SIZE = 900;
+export const CAMPAIGN_SIZE = 1800;
+export const WORLD_COLUMNS = 375,
+  WORLD_ROWS = 150;
+export function cityStart(id: number): Point {
+  return id === 0
+    ? { x: 0, z: 76 }
+    : {
+        x: Math.floor(((id + 0.5) * WORLD_COLUMNS) / 7) * 240,
+        z: Math.floor(WORLD_ROWS / 2) * 240 + 76,
+      };
+}
 /** Preserve the first seven authored shifts; extend the same rescue rules deterministically. */
 for (let id = 8; id <= CAMPAIGN_SIZE; id++) {
-  const stage = Math.ceil(id / 100),
+  const stage = Math.ceil(id / 200),
     count = Math.min(
       6,
       1 + Math.floor((stage - 1) / 2) + (id % 3 === 0 ? 1 : 0),
     );
-  const houses = Array.from({ length: count }, (_, i) => (id * 7 + i * 5) % 16);
+  const cityDistrict = (id - 8) % 7,
+    spawn = cityStart(cityDistrict);
+  const base =
+    (Math.round((spawn.z - 76) / 240) * WORLD_COLUMNS +
+      Math.round(spawn.x / 240)) *
+    16;
+  const houses = Array.from(
+    { length: count },
+    (_, i) => base + ((id * 7 + i * 5) % 16),
+  );
   LEVELS.push({
     id,
     name: `City Response ${id}`,
     subtitle: `STAGE ${stage} / 9 · SHIFT ${id}`,
-    description: `Respond to ${count} calls. ${stage >= 4 ? "Traffic and a changing road closure demand a steady route." : "Choose your pickup order and bring every patient home."}`,
+    description: `Respond to ${count} calls. ${stage >= 4 ? "Traffic and a changing road closure demand a steady route." : "Follow the route guide, enter with E and bring every patient home."}`,
     houses,
-    limit: Math.max(360, 240 + count * 105 - stage * 8),
+    limit: 600 + count * 180,
     weather:
       stage >= 3 && id % 3 === 0
         ? "rain"
@@ -138,6 +158,7 @@ for (let id = 8; id <= CAMPAIGN_SIZE; id++) {
     events: stage >= 4,
     mode: "campaign",
     difficultyStage: stage,
+    cityDistrict,
   });
 }
 export const VEHICLES = [

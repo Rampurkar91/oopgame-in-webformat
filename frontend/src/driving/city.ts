@@ -1,9 +1,15 @@
-import { HOMES, type Point } from "./model";
+import {
+  HOMES,
+  WORLD_COLUMNS,
+  WORLD_ROWS,
+  cityStart,
+  type Point,
+} from "./model";
 
 /** Addressable homes, not resident meshes. Chunk (0,0) is the original neighbourhood. */
 export const CITY = Object.freeze({
-  columns: 375,
-  rows: 150,
+  columns: WORLD_COLUMNS,
+  rows: WORLD_ROWS,
   chunkSize: 240,
   homesPerChunk: 16,
   homes: 900_000,
@@ -95,11 +101,7 @@ export function districtAt(p: Point) {
 export function districtSpawn(id: number): Point {
   if (!Number.isInteger(id) || id < 0 || id >= DISTRICTS.length)
     throw new Error("Unknown district");
-  if (id === 0) return { x: 0, z: 76 };
-  return {
-    x: Math.floor(((id + 0.5) * CITY.columns) / DISTRICTS.length) * 240,
-    z: Math.floor(CITY.rows / 2) * 240 + 76,
-  };
+  return cityStart(id);
 }
 /** Exactly seven hospitals: one per city, including the original hospital. */
 export const CITY_HOSPITALS = DISTRICTS.map((city, id) => {
