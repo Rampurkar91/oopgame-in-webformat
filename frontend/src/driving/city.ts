@@ -2,11 +2,11 @@ import { HOMES, type Point } from "./model";
 
 /** Addressable homes, not resident meshes. Chunk (0,0) is the original neighbourhood. */
 export const CITY = Object.freeze({
-  columns: 250,
-  rows: 125,
+  columns: 375,
+  rows: 150,
   chunkSize: 240,
   homesPerChunk: 16,
-  homes: 500_000,
+  homes: 900_000,
 });
 export const DISTRICTS = [
   {
@@ -43,16 +43,6 @@ export const DISTRICTS = [
     name: "Borivali Green",
     character: "Schools, parks and suburban homes",
     color: 0xaac29d,
-  },
-  {
-    name: "Thane Creek",
-    character: "Creek bridges, factories and hospitals",
-    color: 0xa7baba,
-  },
-  {
-    name: "Navi Mumbai",
-    character: "Planned avenues and mixed-use districts",
-    color: 0xbdc5b8,
   },
 ] as const;
 export type BuildingKind =
@@ -94,10 +84,12 @@ export function validChunk(x: number, z: number) {
   );
 }
 export function districtAt(p: Point) {
-  const c = chunkAt(p);
-  return (
-    Math.min(2, Math.max(0, Math.floor((c.z * 3) / CITY.rows))) * 3 +
-    Math.min(2, Math.max(0, Math.floor((c.x * 3) / CITY.columns)))
+  return Math.max(
+    0,
+    Math.min(
+      DISTRICTS.length - 1,
+      Math.floor((chunkAt(p).x * DISTRICTS.length) / CITY.columns),
+    ),
   );
 }
 export function districtSpawn(id: number): Point {
@@ -105,10 +97,20 @@ export function districtSpawn(id: number): Point {
     throw new Error("Unknown district");
   if (id === 0) return { x: 0, z: 76 };
   return {
-    x: Math.floor((((id % 3) + 0.5) * CITY.columns) / 3) * 240,
-    z: Math.floor(((Math.floor(id / 3) + 0.5) * CITY.rows) / 3) * 240 + 76,
+    x: Math.floor(((id + 0.5) * CITY.columns) / DISTRICTS.length) * 240,
+    z: Math.floor(CITY.rows / 2) * 240 + 76,
   };
 }
+/** Exactly seven hospitals: one per city, including the original hospital. */
+export const CITY_HOSPITALS = DISTRICTS.map((city, id) => {
+  const p = districtSpawn(id);
+  return {
+    id,
+    name: `${city.name} General Hospital`,
+    x: p.x - 28,
+    z: p.z - 19,
+  };
+});
 export function homePosition(id: number): Point {
   if (!Number.isInteger(id) || id < 0 || id >= CITY.homes)
     throw new Error("Unknown city address");
@@ -129,7 +131,6 @@ export function homeDoor(id: number): Point {
 }
 const facilitySlots: [BuildingKind, number, number, number, number, number][] =
   [
-    ["hospital", -28, 43, 22, 16, 10],
     ["mall", 96, 24, 14, 18, 12],
     ["station", -96, 24, 14, 24, 7],
     ["school", 96, -36, 14, 20, 7],
@@ -163,6 +164,21 @@ export function cityChunk(x: number, z: number): CityChunk {
         height,
         name: `${DISTRICTS[district].name} ${kind}`,
       });
+  if (index !== 0)
+    for (const hospital of CITY_HOSPITALS) {
+      const c = chunkAt(hospital);
+      if (c.x === x && c.z === z)
+        buildings.push({
+          id: `hospital-${hospital.id}`,
+          kind: "hospital",
+          x: hospital.x,
+          z: hospital.z - 14,
+          width: 22,
+          depth: 16,
+          height: 10,
+          name: hospital.name,
+        });
+    }
   return { key: `${x}:${z}`, x, z, district, buildings };
 }
 /** At most 9 chunks. No city-sized arrays or global mutation. */
@@ -201,11 +217,27 @@ export function cityWater(p: Point) {
   return Math.abs(x) < 24 && Math.abs(z - 96) < 8 && Math.abs(x) > 7;
 }
 export function nearestCityHospital(p: Point): Point {
-  const c = chunkAt(p);
-  return {
-    x: Math.max(0, Math.min(CITY.columns - 1, c.x)) * 240 - 28,
-    z: Math.max(0, Math.min(CITY.rows - 1, c.z)) * 240 + 57,
-  };
+  const h = CITY_HOSPITALS.reduce(
+    (best, h) =>
+      Math.hypot(h.x - p.x, h.z - p.z) < Math.hypot(best.x - p.x, best.z - p.z)
+        ? h
+        : best,
+    CITY_HOSPITALS[0],
+  );
+  return { x: h.x, z: h.z };
+}
+/** Connected orthogonal road graph, generated as a bounded polyline instead of millions of nodes. */
+export function cityRoute(from: Point, to: Point): Point[] {
+  const snap = (n: number) => Math.round(n / 60) * 60;
+  // Both hospital and house doors have a short clear approach from their nearest horizontal road.
+  return [
+    from,
+    { x: from.x, z: snap(from.z) },
+    { x: snap(from.x), z: snap(from.z) },
+    { x: snap(from.x), z: snap(to.z) },
+    { x: to.x, z: snap(to.z) },
+    to,
+  ];
 }
 
 export function buildingDoor(b: CityBuilding): Point {

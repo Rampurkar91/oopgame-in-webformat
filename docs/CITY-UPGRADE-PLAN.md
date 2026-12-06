@@ -1,3 +1,5 @@
+> **Subsequent update:** See [CITY-900-EXPANSION.md](CITY-900-EXPANSION.md) for the new 900-level / seven-city / seven-hospital / 900,000-home configuration. Counts in the implementation log below record the earlier increment.
+
 # Existing-game upgrade plan and integration map
 
 ## Repository analysis (2026-11-17)

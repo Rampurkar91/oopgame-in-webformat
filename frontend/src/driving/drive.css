@@ -3234,3 +3234,23 @@ input[type="checkbox"] {
     top: 47%;
   }
 }
+.level-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  flex-wrap: wrap;
+}
+.level-pagination button,
+.level-pagination select {
+  padding: 10px;
+  border: 1px solid #1677ff55;
+  border-radius: 6px;
+  background: #fff;
+  color: #102a43;
+}
+.city-explorer[open] {
+  max-height: 65vh;
+  overflow: auto;
+}

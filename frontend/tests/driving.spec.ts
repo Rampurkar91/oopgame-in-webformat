@@ -74,7 +74,7 @@ test("levels are sequentially locked and restored progression unlocks the next l
   test.setTimeout(60000);
   await page.goto("/");
   await page.getByRole("button", { name: "Levels", exact: true }).click();
-  await expect(page.locator(".campaign-card")).toHaveCount(7);
+  await expect(page.locator(".campaign-card")).toHaveCount(12);
   await expect(
     page.locator(".campaign-card").nth(1).getByRole("button"),
   ).toBeDisabled();
@@ -407,4 +407,40 @@ test("same free-drive session streams districts and rescues a patient from an in
   await page.locator(".city-explorer summary").click();
   await expect(page.getByLabel("Travel to district")).toBeDisabled();
   expect(errors).toEqual([]);
+});
+
+test("900-level campaign paginates without rendering 900 cards and opens the last unlocked shift", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Levels", exact: true }).click();
+  await expect(page.locator(".campaign-card")).toHaveCount(12);
+  await page.getByLabel("Levels page", { exact: true }).selectOption("74");
+  await expect(page.locator(".campaign-card").last()).toContainText(
+    "City Response 900",
+  );
+  await expect(
+    page.locator(".campaign-card").last().getByRole("button"),
+  ).toBeDisabled();
+  await page.evaluate(
+    (p) => localStorage.setItem("rescue-drive-profile", JSON.stringify(p)),
+    {
+      ...fresh,
+      coins: 899000,
+      completed: Object.fromEntries(
+        Array.from({ length: 899 }, (_, i) => [i + 1, { stars: 3, time: 100 }]),
+      ),
+    },
+  );
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Start your shift" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Levels", exact: true }).click();
+  await expect(page.getByLabel("Levels page", { exact: true })).toHaveValue(
+    "74",
+  );
+  await page.locator(".campaign-card").last().getByRole("button").click();
+  await expect(page.locator(".game-title")).toContainText("City Response 900");
+  await expect(page.locator(".game-canvas canvas")).toBeVisible();
 });

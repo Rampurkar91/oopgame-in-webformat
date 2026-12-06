@@ -12,6 +12,7 @@ export interface Mission {
   traffic: boolean;
   events: boolean;
   mode: Mode;
+  difficultyStage?: number;
 }
 export const HOMES: Point[] = Array.from({ length: 16 }, (_, i) => ({
   x: [-78, -36, 24, 78][i % 4],
@@ -111,6 +112,34 @@ export const LEVELS: Mission[] = [
     mode: "campaign",
   },
 ];
+export const CAMPAIGN_SIZE = 900;
+/** Preserve the first seven authored shifts; extend the same rescue rules deterministically. */
+for (let id = 8; id <= CAMPAIGN_SIZE; id++) {
+  const stage = Math.ceil(id / 100),
+    count = Math.min(
+      6,
+      1 + Math.floor((stage - 1) / 2) + (id % 3 === 0 ? 1 : 0),
+    );
+  const houses = Array.from({ length: count }, (_, i) => (id * 7 + i * 5) % 16);
+  LEVELS.push({
+    id,
+    name: `City Response ${id}`,
+    subtitle: `STAGE ${stage} / 9 · SHIFT ${id}`,
+    description: `Respond to ${count} calls. ${stage >= 4 ? "Traffic and a changing road closure demand a steady route." : "Choose your pickup order and bring every patient home."}`,
+    houses,
+    limit: Math.max(360, 240 + count * 105 - stage * 8),
+    weather:
+      stage >= 3 && id % 3 === 0
+        ? "rain"
+        : stage >= 2 && id % 3 === 1
+          ? "night"
+          : "clear",
+    traffic: stage >= 2,
+    events: stage >= 4,
+    mode: "campaign",
+    difficultyStage: stage,
+  });
+}
 export const VEHICLES = [
   {
     id: 0,
@@ -195,8 +224,8 @@ export const freshProfile = (): Profile => ({
 });
 export const unlocked = (p: Profile) => {
   let n = 1;
-  while (n <= 7 && p.completed[String(n)]) n++;
-  return Math.min(7, n);
+  while (n <= CAMPAIGN_SIZE && p.completed[String(n)]) n++;
+  return Math.min(CAMPAIGN_SIZE, n);
 };
 export const stationRank = (p: Profile) =>
   Object.keys(p.completed).length >= 6
@@ -212,7 +241,7 @@ export function readProfile(): Profile {
     if (!raw || raw.version !== 1) return freshProfile();
     const p = freshProfile();
     p.coins = Number.isInteger(raw.coins)
-      ? Math.max(0, Math.min(7000, raw.coins))
+      ? Math.max(0, Math.min(CAMPAIGN_SIZE * 1000, raw.coins))
       : 0;
     p.owned = Array.isArray(raw.owned)
       ? ([
@@ -226,7 +255,7 @@ export function readProfile(): Profile {
         ] as number[])
       : [0];
     p.selected = p.owned.includes(raw.selected) ? raw.selected : 0;
-    for (let i = 1; i <= 7; i++) {
+    for (let i = 1; i <= CAMPAIGN_SIZE; i++) {
       const c = raw.completed?.[i];
       if (
         c &&

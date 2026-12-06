@@ -1,4 +1,11 @@
-import { CITY, DISTRICTS, chunkAt, nearbyChunks } from "./city";
+import {
+  CITY,
+  DISTRICTS,
+  CITY_HOSPITALS,
+  cityRoute,
+  chunkAt,
+  nearbyChunks,
+} from "./city";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -106,6 +113,14 @@ export function Minimap({
               )}
             </g>
           ))}
+        <polyline
+          points={cityRoute(s.actor, s.target)
+            .map((p) => `${x(p.x)},${z(p.z)}`)
+            .join(" ")}
+          fill="none"
+          stroke="#1677ff"
+          strokeWidth="1.5"
+        />
         <rect
           x={x(hospital.x) - 4}
           y={z(hospital.z) - 4}
@@ -625,6 +640,51 @@ export default function GameScreen({
             Mumbai-inspired fictional city ·{" "}
             {CITY.homes.toLocaleString("en-IN")} addressable homes, streamed
             nearby.
+          </p>
+          <svg
+            viewBox="0 0 330 92"
+            role="img"
+            aria-label="Seven city road network"
+            style={{ width: "100%" }}
+          >
+            <path d="M22 35H307" stroke="#00d9ff" strokeWidth="3" />
+            {CITY_HOSPITALS.map((h, i) => (
+              <g key={h.id}>
+                <circle cx={22 + i * 47.5} cy="35" r="8" fill="#16c784" />
+                <text
+                  x={22 + i * 47.5}
+                  y="39"
+                  textAnchor="middle"
+                  fontSize="10"
+                  fill="#081426"
+                >
+                  H
+                </text>
+                <text
+                  x={22 + i * 47.5}
+                  y="61"
+                  textAnchor="middle"
+                  fontSize="7"
+                  fill="white"
+                >
+                  City {i + 1}
+                </text>
+                <text
+                  x={22 + i * 47.5}
+                  y="76"
+                  textAnchor="middle"
+                  fontSize="7"
+                  fill="white"
+                >
+                  {h.name.split(" ")[0]}
+                </text>
+              </g>
+            ))}
+          </svg>
+          <p>
+            Seven cities · seven hospitals · connected procedural roads. Blue
+            minimap line shows a road-corridor guide, not hazard-aware
+            navigation.
           </p>
           <label>
             Free-drive district travel
